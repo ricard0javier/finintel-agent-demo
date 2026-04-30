@@ -7,6 +7,7 @@ from typing import Any
 import telebot
 from langgraph.graph.state import CompiledStateGraph
 
+from src import config
 from src.agent.agent_interface import stream_agent_updates
 from src.persistence import event_store, task_store
 from src.persistence.models import Event, EventAggregate, TaskStatus
@@ -25,6 +26,14 @@ class TelegramProducer:
 
     def send_message(self, chat_id: str, text: str) -> None:
         self._bot.send_message(chat_id, text)
+
+    def send_operational_alert(self, text: str) -> None:
+        """Push an alert to configured operator chats."""
+        for user_id in config.TELEGRAM_ALLOWED_USER_IDS:
+            try:
+                self._bot.send_message(str(user_id), text)
+            except Exception:
+                logger.warning("Failed to send operational alert to user=%s.", user_id, exc_info=True)
 
     def respond(
         self,

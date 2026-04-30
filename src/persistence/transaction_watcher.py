@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable
 from time import sleep
 from typing import Any
 
@@ -19,10 +20,18 @@ logger = logging.getLogger(__name__)
 
 
 class TransactionWatcher:
-    def __init__(self, stop_event: threading.Event, max_workers: int = 4) -> None:
+    def __init__(
+        self,
+        stop_event: threading.Event,
+        max_workers: int = 4,
+        alert_callback: Callable[[str], None] | None = None,
+    ) -> None:
         self.stop_event = stop_event
         self.max_workers = max_workers
+        self.alert_callback = alert_callback
         self._executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="finint")
+        self._alerted_keys: set[str] = set()
+        self._alert_lock = threading.Lock()
 
     def run(self) -> None:
         logger.info("Starting Financial Intelligence transaction watcher.")
@@ -81,9 +90,34 @@ class TransactionWatcher:
                 classification.fraud_score,
                 classification.confidence,
             )
+            self._emit_review_alert(tx, status.value, classification.fraud_score)
         except Exception as exc:
             logger.exception("Failed to classify transaction %s.", transaction_id)
             transaction_store.mark_failed(transaction_id, str(exc))
+
+    def _emit_review_alert(self, tx: dict[str, Any], status: str, fraud_score: float) -> None:
+        if self.alert_callback is None:
+            return
+        if status not in ("needs_review", "fraud_confirmed"):
+            return
+        tx_id = str(tx.get("_id"))
+        dedupe_key = f"{tx_id}:{status}"
+        with self._alert_lock:
+            if dedupe_key in self._alerted_keys:
+                return
+            self._alerted_keys.add(dedupe_key)
+        merchant = str(tx.get("merchant_raw") or "Unknown merchant")
+        amount = float(tx.get("amount") or 0.0)
+        currency = str(tx.get("currency") or "GBP")
+        message = (
+            f"FinIntel alert: {status.replace('_', ' ')}\n"
+            f"{merchant} {currency} {amount:.2f} (fraud={fraud_score:.2f})\n"
+            f"id={tx_id}"
+        )
+        try:
+            self.alert_callback(message)
+        except Exception:
+            logger.warning("Alert callback failed for transaction %s.", tx_id, exc_info=True)
 
     def _embed_async(self, transaction_id: str) -> None:
         try:

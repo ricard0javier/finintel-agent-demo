@@ -49,6 +49,24 @@ export type TxFilters = {
   limit?: number;
 };
 
+export type NewTransaction = {
+  account_id?: string;
+  customer_id?: string;
+  posted_at?: string;
+  amount: number;
+  currency?: string;
+  merchant_raw: string;
+  description?: string;
+  mcc?: string;
+  country?: string;
+};
+
+export type SeedStreamStatus = {
+  running: boolean;
+  inserted: number;
+  interval_seconds: number;
+};
+
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
@@ -85,6 +103,29 @@ export function getTransaction(id: string) {
 
 export function seedTransactions(n = 50) {
   return api<{ inserted: number; ids: string[] }>(`/api/finint/transactions/seed?n=${n}`, {
+    method: "POST",
+  });
+}
+
+export function createTransaction(body: NewTransaction) {
+  return api<{ ok: boolean; id: string; transaction: Transaction }>(`/api/finint/transactions`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export function getSeedStreamStatus() {
+  return api<SeedStreamStatus>(`/api/finint/transactions/seed/stream`);
+}
+
+export function startSeedStream(intervalSeconds = 2) {
+  return api<SeedStreamStatus>(`/api/finint/transactions/seed/stream/start?interval_seconds=${intervalSeconds}`, {
+    method: "POST",
+  });
+}
+
+export function stopSeedStream() {
+  return api<SeedStreamStatus>(`/api/finint/transactions/seed/stream/stop`, {
     method: "POST",
   });
 }

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { TransactionCard } from "@/components/TransactionCard";
+import { TransactionRow } from "@/components/TransactionRow";
 import { listTransactions, type TxStatus } from "@/lib/api";
+import { deletePreset, loadPresets, savePreset, type SearchPreset } from "@/lib/searchPresets";
 
 const filters: Array<{ label: string; value?: TxStatus }> = [
   { label: "All" },
@@ -18,6 +19,22 @@ export default function TransactionsPage() {
   const [category, setCategory] = useState("");
   const [minFraud, setMinFraud] = useState("");
   const [nlQuery, setNlQuery] = useState("");
+  const [presetName, setPresetName] = useState("");
+  const [presets, setPresets] = useState<Array<SearchPreset<{ status?: TxStatus; category: string; minFraud: string; nlQuery: string }>>>([]);
+
+  const currentFilters = useMemo(
+    () => ({
+      status,
+      category,
+      minFraud,
+      nlQuery,
+    }),
+    [status, category, minFraud, nlQuery],
+  );
+
+  useEffect(() => {
+    setPresets(loadPresets("tx-filter-presets"));
+  }, []);
   const { data, isLoading } = useQuery({
     queryKey: ["transactions", status ?? "all", category, minFraud, nlQuery],
     queryFn: () =>
@@ -41,7 +58,7 @@ export default function TransactionsPage() {
           value={category}
           onChange={(event) => setCategory(event.target.value)}
           placeholder="Category filter (e.g. Travel)"
-          className="rounded-xl bg-white/10 px-3 py-2 text-sm"
+          className="fin-input"
         />
         <input
           type="number"
@@ -51,13 +68,13 @@ export default function TransactionsPage() {
           value={minFraud}
           onChange={(event) => setMinFraud(event.target.value)}
           placeholder="Min fraud score (0-1)"
-          className="rounded-xl bg-white/10 px-3 py-2 text-sm"
+          className="fin-input"
         />
         <input
           value={nlQuery}
           onChange={(event) => setNlQuery(event.target.value)}
           placeholder='Natural language search: "high risk travel in UK"'
-          className="rounded-xl bg-white/10 px-3 py-2 text-sm"
+          className="fin-input"
         />
       </div>
       <div className="flex flex-wrap gap-2">
@@ -71,10 +88,69 @@ export default function TransactionsPage() {
           </button>
         ))}
       </div>
+      <div className="glass rounded-2xl p-3">
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-slate-400">Active filters:</span>
+          {status ? <button className="rounded-full bg-white/10 px-2 py-1" onClick={() => setStatus(undefined)}>status: {status} x</button> : null}
+          {category ? <button className="rounded-full bg-white/10 px-2 py-1" onClick={() => setCategory("")}>category: {category} x</button> : null}
+          {minFraud ? <button className="rounded-full bg-white/10 px-2 py-1" onClick={() => setMinFraud("")}>min_fraud: {minFraud} x</button> : null}
+          {nlQuery ? <button className="rounded-full bg-white/10 px-2 py-1" onClick={() => setNlQuery("")}>q: {nlQuery} x</button> : null}
+          <button
+            className="rounded-full border border-white/20 px-2 py-1"
+            onClick={() => {
+              setStatus(undefined);
+              setCategory("");
+              setMinFraud("");
+              setNlQuery("");
+            }}
+          >
+            Clear all
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input value={presetName} onChange={(event) => setPresetName(event.target.value)} placeholder="Preset name" className="fin-input max-w-48" />
+          <button
+            className="rounded-full bg-violet-500 px-3 py-2 text-xs font-semibold"
+            onClick={() => {
+              if (!presetName.trim()) return;
+              setPresets(savePreset("tx-filter-presets", presetName, currentFilters));
+              setPresetName("");
+            }}
+          >
+            Save preset
+          </button>
+          {presets.map((preset) => (
+            <div key={preset.id} className="flex items-center gap-1 rounded-full bg-white/10 px-2 py-1 text-xs">
+              <button
+                onClick={() => {
+                  setStatus(preset.filters.status);
+                  setCategory(preset.filters.category);
+                  setMinFraud(preset.filters.minFraud);
+                  setNlQuery(preset.filters.nlQuery);
+                }}
+              >
+                {preset.name}
+              </button>
+              <button className="text-slate-400" onClick={() => setPresets(deletePreset("tx-filter-presets", preset.id))}>
+                x
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
       {isLoading ? <p className="text-slate-400">Loading...</p> : null}
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="glass overflow-x-auto rounded-2xl">
+        <div className="table-row-grid border-b border-white/10 bg-white/5 px-3 py-2 text-xs uppercase tracking-[0.16em] text-slate-400">
+          <div>Merchant</div>
+          <div>Status</div>
+          <div>Category</div>
+          <div>Conf</div>
+          <div>Amount</div>
+          <div>Posted</div>
+          <div className="text-right">Actions</div>
+        </div>
         {(data?.items ?? []).map((tx) => (
-          <TransactionCard key={tx.id} tx={tx} />
+          <TransactionRow key={tx.id} tx={tx} />
         ))}
       </div>
     </section>

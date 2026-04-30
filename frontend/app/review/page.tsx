@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { TransactionCard } from "@/components/TransactionCard";
+import { TransactionRow } from "@/components/TransactionRow";
 import { listTransactions, reviewTransaction } from "@/lib/api";
+import { deletePreset, loadPresets, savePreset, type SearchPreset } from "@/lib/searchPresets";
 
 const CATEGORY_OPTIONS = [
   "Transport",
@@ -25,6 +26,8 @@ export default function ReviewPage() {
   const [customCategory, setCustomCategory] = useState("");
   const [minFraud, setMinFraud] = useState("0.5");
   const [nlQuery, setNlQuery] = useState("");
+  const [presetName, setPresetName] = useState("");
+  const [presets, setPresets] = useState<Array<SearchPreset<{ minFraud: string; nlQuery: string }>>>([]);
   const { data, isLoading } = useQuery({
     queryKey: ["transactions", "needs_review", minFraud, nlQuery],
     queryFn: () =>
@@ -50,6 +53,10 @@ export default function ReviewPage() {
 
   const selectedTx = (data?.items ?? []).find((tx) => tx.id == recategoriseTxId) ?? null;
 
+  useEffect(() => {
+    setPresets(loadPresets("review-filter-presets"));
+  }, []);
+
   async function submitRecategorise(category: string) {
     if (!recategoriseTxId) return;
     const trimmed = category.trim();
@@ -74,19 +81,69 @@ export default function ReviewPage() {
           value={minFraud}
           onChange={(event) => setMinFraud(event.target.value)}
           placeholder="Min fraud score (0-1)"
-          className="rounded-xl bg-white/10 px-3 py-2 text-sm"
+          className="fin-input"
         />
         <input
           value={nlQuery}
           onChange={(event) => setNlQuery(event.target.value)}
           placeholder='Natural language search: "suspicious groceries in UK"'
-          className="rounded-xl bg-white/10 px-3 py-2 text-sm"
+          className="fin-input"
         />
       </div>
+      <div className="glass rounded-2xl p-3">
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-slate-400">Active filters:</span>
+          {minFraud ? <button className="rounded-full bg-white/10 px-2 py-1" onClick={() => setMinFraud("")}>min_fraud: {minFraud} x</button> : null}
+          {nlQuery ? <button className="rounded-full bg-white/10 px-2 py-1" onClick={() => setNlQuery("")}>q: {nlQuery} x</button> : null}
+          <button className="rounded-full border border-white/20 px-2 py-1" onClick={() => {
+            setMinFraud("");
+            setNlQuery("");
+          }}>
+            Clear all
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input value={presetName} onChange={(event) => setPresetName(event.target.value)} placeholder="Preset name" className="fin-input max-w-48" />
+          <button
+            className="rounded-full bg-violet-500 px-3 py-2 text-xs font-semibold"
+            onClick={() => {
+              if (!presetName.trim()) return;
+              setPresets(savePreset("review-filter-presets", presetName, { minFraud, nlQuery }));
+              setPresetName("");
+            }}
+          >
+            Save preset
+          </button>
+          {presets.map((preset) => (
+            <div key={preset.id} className="flex items-center gap-1 rounded-full bg-white/10 px-2 py-1 text-xs">
+              <button
+                onClick={() => {
+                  setMinFraud(preset.filters.minFraud);
+                  setNlQuery(preset.filters.nlQuery);
+                }}
+              >
+                {preset.name}
+              </button>
+              <button className="text-slate-400" onClick={() => setPresets(deletePreset("review-filter-presets", preset.id))}>
+                x
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
       {isLoading ? <p className="text-slate-400">Loading...</p> : null}
-      <div className="grid gap-3">
+      <div className="glass overflow-x-auto rounded-2xl">
+        <div className="table-row-grid border-b border-white/10 bg-white/5 px-3 py-2 text-xs uppercase tracking-[0.16em] text-slate-400">
+          <div>Merchant</div>
+          <div>Status</div>
+          <div>Category</div>
+          <div>Conf</div>
+          <div>Amount</div>
+          <div>Posted</div>
+          <div className="text-right">Actions</div>
+        </div>
         {(data?.items ?? []).map((tx) => (
-          <TransactionCard
+          <TransactionRow
             key={tx.id}
             tx={tx}
             actions={

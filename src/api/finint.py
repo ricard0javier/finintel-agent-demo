@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import csv
 import json
-import random
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from io import StringIO
 from typing import Any
 
@@ -20,6 +19,7 @@ from src.agent.finint_agent import explain_transaction, remember_review
 from src.persistence import transaction_store
 from src.persistence.client import get_db
 from src.persistence.models import HumanReview, ReviewDecision, Transaction, TransactionStatus
+from src.persistence.transaction_seed_worker import build_seed_transaction, seed_worker
 
 router = APIRouter(prefix="/api/finint", tags=["finint"])
 
@@ -90,9 +90,24 @@ async def create_bulk_transactions(request: Request) -> dict[str, Any]:
 @router.post("/transactions/seed")
 def seed_transactions(n: int = 50) -> dict[str, Any]:
     n = max(1, min(n, 200))
-    txs = [_seed_tx(i) for i in range(n)]
+    txs = [build_seed_transaction(i) for i in range(n)]
     ids = transaction_store.insert_many(txs)
     return {"ok": True, "inserted": len(ids), "ids": ids}
+
+
+@router.get("/transactions/seed/stream")
+def seed_stream_status() -> dict[str, Any]:
+    return seed_worker.status()
+
+
+@router.post("/transactions/seed/stream/start")
+def start_seed_stream(interval_seconds: float = 2.0) -> dict[str, Any]:
+    return seed_worker.start(interval_seconds=interval_seconds)
+
+
+@router.post("/transactions/seed/stream/stop")
+def stop_seed_stream() -> dict[str, Any]:
+    return seed_worker.stop()
 
 
 @router.get("/transactions")
@@ -287,29 +302,3 @@ def _parse_natural_language_query(q: str | None) -> dict[str, Any]:
         out["country"] = "US"
 
     return out
-
-
-def _seed_tx(idx: int) -> Transaction:
-    merchants = [
-        ("Pret A Manger London", -8.75, "Lunch near Liverpool Street"),
-        ("TFL Travel Charge", -3.40, "Contactless transport"),
-        ("OpenAI API", -24.10, "Software subscription"),
-        ("Tesco Metro Shoreditch", -41.30, "Groceries"),
-        ("UNKNOWN WIRE TRANSFER ZR-991", -1850.00, "Manual outbound wire"),
-        ("CRYPTO CASH ADVANCE 4839", -420.00, "Crypto purchase"),
-        ("TEST AUTH VERIFY 0001", -1.00, "Small card verification"),
-        ("Payroll ACME Ltd", 4500.00, "Monthly salary"),
-        ("Booking.com Hotel Madrid", -730.00, "Travel booking"),
-        ("GitHub", -19.00, "Developer tools"),
-    ]
-    merchant, amount, description = random.choice(merchants)
-    return Transaction(
-        account_id="acc_demo",
-        customer_id="cust_demo",
-        posted_at=datetime.now(UTC) - timedelta(days=random.randint(0, 14), minutes=idx),
-        amount=amount,
-        currency="GBP",
-        merchant_raw=merchant,
-        description=description,
-        country=random.choice(["GB", "GB", "GB", "ES", "US"]),
-    )

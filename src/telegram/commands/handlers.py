@@ -10,6 +10,7 @@ from src import config
 from src.persistence.client import get_db
 from src.persistence.preferences_store import get_model, set_model
 from src.persistence.task_store import list_running
+from src.persistence.transaction_store import list_transactions
 
 from .registry import CommandRegistry
 
@@ -125,3 +126,25 @@ def register_all(registry: CommandRegistry) -> None:
         for info in registry.list_commands():
             lines.append(f"`{info.command}` — {info.description}")
         bot.send_message(message.chat.id, "\n".join(lines), parse_mode="Markdown")
+
+    @registry.register("/review_queue", "Show top items currently requiring review")
+    def review_queue(message: telebot.types.Message, bot: telebot.TeleBot) -> None:
+        chat_id = str(message.chat.id)
+        docs = list_transactions(status="needs_review", limit=5)
+        if not docs:
+            bot.send_message(chat_id, "Review queue is empty.")
+            return
+        lines = ["*Top review items:*", ""]
+        for doc in docs:
+            merchant = str(doc.get("merchant_raw") or "Unknown")
+            amount = float(doc.get("amount") or 0.0)
+            currency = str(doc.get("currency") or "GBP")
+            tx_id = str(doc.get("_id"))
+            cls = doc.get("classification") or {}
+            fraud = float(cls.get("fraud_score") or 0.0)
+            category = str(cls.get("category") or "Pending")
+            lines.append(
+                f"- `{tx_id}` {merchant} {currency} {amount:.2f} | "
+                f"fraud={fraud:.2f} | category={category}"
+            )
+        bot.send_message(chat_id, "\n".join(lines), parse_mode="Markdown")

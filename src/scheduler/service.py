@@ -9,10 +9,10 @@ from typing import TYPE_CHECKING
 from apscheduler.jobstores.mongodb import MongoDBJobStore
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+from pymongo import MongoClient
 
 from src import config
 from src.persistence import job_store, task_store
-from src.persistence.client import get_client
 from src.persistence.models import BotTask, JobStatus, ScheduledJob, TaskStatus
 from src.scheduler.config_loader import load_from_file
 from src.telegram.producer import TelegramProducer
@@ -38,10 +38,14 @@ class SchedulerService:
 
     def __init__(self, telegram_producer: TelegramProducer) -> None:
         self._telegram_producer = telegram_producer
+        # Use a dedicated Mongo client for APScheduler job store lifecycle.
+        # APScheduler may close its client on shutdown; keep it isolated from
+        # the app-wide persistence client used by API and watcher paths.
+        self._jobstore_client = MongoClient(config.MONGO_URI)
         mongo_store = MongoDBJobStore(
             database=config.MONGO_DB,
             collection=config.MONGO_COLLECTION_APSCHEDULER,
-            client=get_client(),
+            client=self._jobstore_client,
         )
         self._scheduler = BackgroundScheduler(
             jobstores={"default": mongo_store},
@@ -63,6 +67,7 @@ class SchedulerService:
 
     def stop(self) -> None:
         self._scheduler.shutdown(wait=False)
+        self._jobstore_client.close()
         logger.info("SchedulerService stopped.")
 
     def register_job(self, job: ScheduledJob) -> None:
