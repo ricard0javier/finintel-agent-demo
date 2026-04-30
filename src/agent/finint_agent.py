@@ -6,11 +6,15 @@ corrections. The surrounding API exposes it as an agent workflow.
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import re
+from pprint import pformat
 from datetime import UTC, datetime
 from uuid import uuid4
 
 from src import config
+from src.agent.sdk import Agent as CursorAgent
 from src.persistence.client import get_db
 from src.persistence.models import Classification, TransactionStatus
 
@@ -25,6 +29,7 @@ HIGH_RISK_TERMS = {
     "cash advance",
 }
 WEIRD_TERMS = {"unknown", "test", "temp", "manual", "adjustment", "reversal", "chargeback"}
+logger = logging.getLogger(__name__)
 
 CATEGORY_RULES = [
     ("Transport", ("uber", "bolt", "tfl", "trainline", "national rail")),
@@ -92,6 +97,12 @@ def classify_transaction(tx: dict) -> tuple[Classification, TransactionStatus]:
 
 
 def explain_transaction(tx: dict) -> str:
+    if config.CURSOR_SDK_ENABLED:
+        try:
+            return asyncio.run(_explain_with_cursor_sdk(tx))
+        except Exception as exc:
+            logger.warning("Cursor SDK explain fallback to deterministic path: %s", exc)
+
     classification = tx.get("classification") or {}
     merchant = tx.get("merchant_raw", "this merchant")
     amount = tx.get("amount", "unknown")
@@ -106,6 +117,24 @@ def explain_transaction(tx: dict) -> str:
         f"The agent is {confidence:.0%} confident and estimated fraud risk at "
         f"{fraud_score:.0%}. {rationale}"
     )
+
+
+async def _explain_with_cursor_sdk(tx: dict) -> str:
+    agent = await CursorAgent.create(
+        api_key=config.CURSOR_API_KEY or None,
+        model={"id": config.WORKER_MODEL},
+        local={"runtime": "cursor_sdk", "cwd": config.CURSOR_SDK_LOCAL_CWD},
+    )
+    run = await agent.send(
+        "You are a financial assistant. Explain this transaction to a customer in 2-3 short "
+        "sentences, include category, confidence, and fraud risk. Avoid alarmist language.\n\n"
+        f"Transaction JSON:\n{pformat(tx, compact=False, width=100)}"
+    )
+    result = await run.wait()
+    text = result.text.strip()
+    if not text:
+        raise RuntimeError("Cursor SDK returned empty explanation.")
+    return text
 
 
 def remember_review(tx: dict, category: str | None, notes: str | None) -> None:

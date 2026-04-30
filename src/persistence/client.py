@@ -60,74 +60,81 @@ def setup_indexes() -> None:
             name=index_definition["name"],
         )
         logger.info("Index %s created for collection %s.", index_definition["name"], index_definition["collection"])
-    _setup_atlas_search_indexes()
-
-
-def _setup_atlas_search_indexes() -> None:
-    """Best-effort Atlas Search + Vector Search index creation.
-
-    Atlas/local environments differ in command support. We attempt creation and
-    safely continue if unsupported or already exists.
-    """
-    collection = config.MONGO_COLLECTION_TRANSACTIONS
-    db = get_db()
-    try:
-        db.command(
-            {
-                "createSearchIndexes": collection,
-                "indexes": [
-                    {
-                        "name": config.MONGO_ATLAS_SEARCH_INDEX,
-                        "definition": {
-                            "mappings": {
-                                "dynamic": False,
-                                "fields": {
-                                    "merchant_raw": {"type": "string"},
-                                    "description": {"type": "string"},
-                                    "country": {"type": "string"},
-                                    "search_text": {"type": "string"},
-                                    "classification": {
-                                        "type": "document",
-                                        "fields": {
-                                            "category": {"type": "string"},
-                                            "rationale": {"type": "string"},
-                                        },
-                                    },
-                                },
-                            }
+    atlas_search_indexes = [
+        {
+            "collection": config.MONGO_COLLECTION_TRANSACTIONS,
+            "name": config.MONGO_ATLAS_SEARCH_INDEX,
+            "definition": {
+                "mappings": {
+                    "dynamic": False,
+                    "fields": {
+                        "merchant_raw": {"type": "string"},
+                        "description": {"type": "string"},
+                        "country": {"type": "string"},
+                        "search_text": {"type": "string"},
+                        "classification": {
+                            "type": "document",
+                            "fields": {
+                                "category": {"type": "string"},
+                                "rationale": {"type": "string"},
+                            },
                         },
-                    }
-                ],
-            }
-        )
-        logger.info("Atlas Search index ensured on %s.", collection)
-    except Exception as exc:
-        logger.warning("Atlas Search index setup skipped: %s", exc)
+                    },
+                }
+            },
+        },
+    ]
+    for index_definition in atlas_search_indexes:
+        collection = index_definition["collection"]
+        try:
+            get_db().command(
+                {
+                    "createSearchIndexes": collection,
+                    "indexes": [
+                        {
+                            "name": index_definition["name"],
+                            "definition": index_definition["definition"],
+                        }
+                    ],
+                }
+            )
+            logger.info("Atlas Search index %s ensured on %s.", index_definition["name"], collection)
+        except Exception as exc:
+            logger.warning("Atlas Search index %s setup skipped: %s", index_definition["name"], exc)
 
-    try:
-        db.command(
-            {
-                "createSearchIndexes": collection,
-                "indexes": [
+    vector_search_indexes = [
+        {
+            "collection": config.MONGO_COLLECTION_TRANSACTIONS,
+            "name": config.MONGO_VECTOR_INDEX_TRANSACTIONS,
+            "definition": {
+                "fields": [
                     {
-                        "name": config.MONGO_VECTOR_INDEX_TRANSACTIONS,
-                        "definition": {
-                            "fields": [
-                                {
-                                    "type": "vector",
-                                    "path": "search_embedding",
-                                    "numDimensions": config.EMBEDDING_DIMENSION,
-                                    "similarity": "cosine",
-                                }
-                            ]
-                        },
+                        "type": "vector",
+                        "path": "search_embedding",
+                        "numDimensions": config.EMBEDDING_DIMENSION,
+                        "similarity": "cosine",
                     }
-                ],
-            }
-        )
-        logger.info("Vector Search index ensured on %s.", collection)
-    except Exception as exc:
-        logger.warning("Vector Search index setup skipped: %s", exc)
+                ]
+            },
+        },
+    ]
+    for index_definition in vector_search_indexes:
+        collection = index_definition["collection"]
+        try:
+            get_db().command(
+                {
+                    "createSearchIndexes": collection,
+                    "indexes": [
+                        {
+                            "name": index_definition["name"],
+                            "definition": index_definition["definition"],
+                        }
+                    ],
+                }
+            )
+            logger.info("Vector Search index %s ensured on %s.", index_definition["name"], collection)
+        except Exception as exc:
+            logger.warning("Vector Search index %s setup skipped: %s", index_definition["name"], exc)
 
 def get_client() -> MongoClient:
     global _client

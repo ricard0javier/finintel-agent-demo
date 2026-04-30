@@ -1,0 +1,9 @@
+{
+  "name": "bluteksbot-cursor-sdk-runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@cursor/sdk": "latest"
+  }
+}

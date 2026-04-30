@@ -271,22 +271,29 @@ def _parse_natural_language_query(q: str | None) -> dict[str, Any]:
             out["status"] = status
             break
 
-    category_terms = [
-        "transport",
-        "groceries",
-        "food",
-        "software",
-        "travel",
-        "income",
-        "finance",
-        "utilities",
-        "health",
-        "shopping",
-        "other",
-    ]
-    for term in category_terms:
+    category_aliases = {
+        "transport": "Transport",
+        "groceries": "Groceries",
+        "food": "Food & Drink",
+        "software": "Software",
+        "travel": "Travel",
+        "income": "Income",
+        "finance": "Finance",
+        "utilities": "Utilities",
+        "health": "Health",
+        "shopping": "Shopping",
+        "other": "Other",
+        # Hospitality/travel aliases (including common typo) for better NL recall.
+        "hotel": "Travel",
+        "hotels": "Travel",
+        "accommodation": "Travel",
+        "accomodation": "Travel",
+        "lodging": "Travel",
+        "stay": "Travel",
+    }
+    for term, canonical in category_aliases.items():
         if term in text:
-            out["category"] = "Food & Drink" if term == "food" else term.title()
+            out["category"] = canonical
             break
 
     if "high risk" in text or "suspicious" in text:

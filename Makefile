@@ -1,4 +1,4 @@
-.PHONY: install dev dev-frontend build test clean lint seed
+.PHONY: install dev dev-frontend build test clean lint seed cursor-sdk-install
 
 ENV_NAME = bluteksbot
 CONDA_RUN = conda run -n $(ENV_NAME) --no-capture-output
@@ -15,6 +15,9 @@ dev:
 
 dev-frontend:
 	cd frontend && npm install && npm run dev
+
+cursor-sdk-install:
+	cd cursor_sdk && npm install
 
 seed:
 	curl -X POST "http://localhost:8080/api/finint/transactions/seed?n=50"

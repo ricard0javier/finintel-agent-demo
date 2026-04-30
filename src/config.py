@@ -121,6 +121,15 @@ TELEGRAM_MAX_FILE_SIZE_MB: int = int(os.getenv("TELEGRAM_MAX_FILE_SIZE_MB", "20"
 DASHBOARD_PORT: int = int(os.getenv("DASHBOARD_PORT", "8080"))
 DASHBOARD_ENABLED: bool = os.getenv("DASHBOARD_ENABLED", "true").lower() == "true"
 
+# ── Cursor SDK (optional) ─────────────────────────────────────────────────────
+CURSOR_SDK_ENABLED: bool = os.getenv("CURSOR_SDK_ENABLED", "false").lower() == "true"
+CURSOR_API_KEY: str = os.getenv("CURSOR_API_KEY", "")
+CURSOR_SDK_NODE_CMD: str = os.getenv("CURSOR_SDK_NODE_CMD", "node")
+CURSOR_SDK_RUNNER_PATH: str = os.getenv(
+    "CURSOR_SDK_RUNNER_PATH", "cursor_sdk/runner.mjs"
+)
+CURSOR_SDK_LOCAL_CWD: str = os.getenv("CURSOR_SDK_LOCAL_CWD", ".")
+
 # ── OpenAI-compatible API ─────────────────────────────────────────────────────
 OPENAI_API_BEARER_TOKEN: str = os.getenv("OPENAI_API_BEARER_TOKEN", "")
 

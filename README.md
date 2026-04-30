@@ -80,7 +80,7 @@ This repo now includes a Financial Intelligence demo for the Cursor x Briefcase 
 - A MongoDB change-stream watcher reacts to new inserts and classifies each transaction.
 - Uncertain or risky transactions move to `needs_review` for human-in-the-loop approval.
 - The Next.js cockpit in `frontend/` shows live KPIs, a review queue, transaction detail, CSV upload, and "explain this charge".
-- `src/agent/sdk.py` exposes a Cursor SDK-shaped `Agent.create(...).send(...).stream()` facade around `src/agent/deep_agent.py`, ready to swap to `@cursor/sdk`.
+- `src/agent/sdk.py` now supports real `@cursor/sdk` execution through `cursor_sdk/runner.mjs` while keeping the same Python `Agent.create(...).send(...).stream()` interface.
 
 Demo flow:
 
@@ -111,6 +111,7 @@ Open `http://localhost:3000`, click **Seed 50**, then approve or mark fraud in `
 | `TAVILY_API_KEY`     | For web search ([tavily.com](https://tavily.com))                  |
 | `LITELLM_API_KEY`    | Master key for the self-hosted LiteLLM gateway                     |
 | `VOYAGE_API_KEY`     | VoyageAI API key for async transaction embeddings + hybrid search   |
+| `CURSOR_API_KEY`     | Cursor API key for real `@cursor/sdk` runs (when using cloud runtime) |
 
 
 ## Optional config (`.env`)
@@ -149,6 +150,27 @@ Open `http://localhost:3000`, click **Seed 50**, then approve or mark fraud in `
 | `LANGSMITH_PROJECT`              | `bluteksbot`             | LangSmith project name                                                          |
 | `TUNNEL_TOKEN`                   | *(empty)*                | Cloudflare tunnel key to expose functionality using a custom domain             |
 
+
+---
+
+## Cursor SDK Runtime
+
+The Python facade in `src/agent/sdk.py` can now call the real TypeScript Cursor SDK:
+
+```bash
+make cursor-sdk-install
+```
+
+Then set:
+
+- `CURSOR_SDK_ENABLED=true`
+- `CURSOR_API_KEY` (required for cloud runtime)
+- optional overrides: `CURSOR_SDK_NODE_CMD`, `CURSOR_SDK_RUNNER_PATH`, `CURSOR_SDK_LOCAL_CWD`
+
+Usage pattern stays the same:
+
+- `/transactions/{id}/explain` uses real Cursor SDK when `CURSOR_SDK_ENABLED=true`
+- local deterministic fallback remains active if SDK is disabled or unavailable
 
 ---
 
