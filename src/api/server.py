@@ -10,6 +10,7 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field
@@ -21,11 +22,20 @@ from src.agent.agent_interface import (
     run_agent_stream,
 )
 from src.agent.deep_agent import build_agent
+from src.api.finint import router as finint_router
 from src.persistence import job_store, task_store
 from src.persistence.client import get_db
 from src.persistence.models import BotTask, TaskStatus
 
 app = FastAPI(title="Bluteksbot Dashboard", docs_url=None, redoc_url=None)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+app.include_router(finint_router)
 logger = logging.getLogger(__name__)
 
 

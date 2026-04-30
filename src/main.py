@@ -11,6 +11,7 @@ from src import config
 from src.agent.deep_agent import build_agent
 from src.api.server import app as dashboard_app
 from src.persistence.client import setup_indexes
+from src.persistence.transaction_watcher import TransactionWatcher
 from src.scheduler.service import SchedulerService
 from src.telegram.consumer import TelegramConsumer
 from src.telegram.producer import TelegramProducer
@@ -32,6 +33,7 @@ class Application:
             telegram_producer=self._telegram_producer,
         )
         self._scheduler = SchedulerService(telegram_producer=self._telegram_producer)
+        self._transaction_watcher = TransactionWatcher(stop_event=self.stop_event)
 
     def _register_signals(self) -> None:
         signal.signal(signal.SIGTERM, self._handle_signal)
@@ -56,6 +58,13 @@ class Application:
             threading.Thread(
                 target=self._telegram_consumer.run,
                 name="telegram-consumer",
+                daemon=True,
+            )
+        )
+        self._spawn(
+            threading.Thread(
+                target=self._transaction_watcher.run,
+                name="transaction-watcher",
                 daemon=True,
             )
         )

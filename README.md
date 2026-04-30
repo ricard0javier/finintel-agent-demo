@@ -72,6 +72,33 @@ make dev
 
 ---
 
+## Hackathon Track 2: Financial Intelligence
+
+This repo now includes a Financial Intelligence demo for the Cursor x Briefcase Track 2 brief:
+
+- `POST /api/finint/transactions` and `/bulk` ingest money lines into MongoDB Atlas Local.
+- A MongoDB change-stream watcher reacts to new inserts and classifies each transaction.
+- Uncertain or risky transactions move to `needs_review` for human-in-the-loop approval.
+- The Next.js cockpit in `frontend/` shows live KPIs, a review queue, transaction detail, CSV upload, and "explain this charge".
+- `src/agent/sdk.py` exposes a Cursor SDK-shaped `Agent.create(...).send(...).stream()` facade around `src/agent/deep_agent.py`, ready to swap to `@cursor/sdk`.
+
+Demo flow:
+
+```bash
+# Terminal 1: backend + infrastructure
+make dev
+
+# Terminal 2: mobile-friendly Next.js UI
+make dev-frontend
+
+# Optional: seed from CLI
+make seed
+```
+
+Open `http://localhost:3000`, click **Seed 50**, then approve or mark fraud in `/review`. Human corrections are persisted as merchant-category memory so the next matching transaction is classified with higher confidence.
+
+---
+
 ## Required secrets (`.env`)
 
 
@@ -83,6 +110,7 @@ make dev
 | `MINIMAX_API_KEY`    | Forwarded to LiteLLM proxy (MiniMax M2 models) — **default model** |
 | `TAVILY_API_KEY`     | For web search ([tavily.com](https://tavily.com))                  |
 | `LITELLM_API_KEY`    | Master key for the self-hosted LiteLLM gateway                     |
+| `VOYAGE_API_KEY`     | VoyageAI API key for async transaction embeddings + hybrid search   |
 
 
 ## Optional config (`.env`)
@@ -99,6 +127,10 @@ make dev
 | `MODEL_TEMPERATURE`              | `0.2`                    | Sampling temperature                                                            |
 | `EMBEDDING_MODEL`        | `text-embedding-3-small` | Embedding model for long-term memory search                                     |
 | `EMBEDDING_DIMENSION`            | `1536`                   | Vector dimensions (must match model)                                            |
+| `VOYAGE_EMBED_MODEL`             | `voyage-3.5`             | Voyage model used for transaction embeddings (`search_embedding`)               |
+| `MONGO_ATLAS_SEARCH_INDEX`       | `default`                | Atlas Search index used for fuzzy lexical retrieval                             |
+| `MONGO_VECTOR_INDEX_TRANSACTIONS`| `tx_embedding_idx`       | Vector Search index used for semantic retrieval                                 |
+| `MONGO_HYBRID_SEARCH_LIMIT`      | `60`                     | Candidate cap for score-fused hybrid retrieval                                  |
 | `MEMORY_TOP_K`                   | `5`                      | Top-k results for semantic memory recall                                        |
 | `LANGMEM_NAMESPACE`              | `bluteksbot,memories`    | Comma-separated namespace for LangMem long-term store                           |
 | `SMTP_HOST`                      | `smtp.gmail.com`         | SMTP server for `send_email_tool`                                               |
@@ -117,6 +149,23 @@ make dev
 | `LANGSMITH_PROJECT`              | `bluteksbot`             | LangSmith project name                                                          |
 | `TUNNEL_TOKEN`                   | *(empty)*                | Cloudflare tunnel key to expose functionality using a custom domain             |
 
+
+---
+
+## Hybrid Search Notes
+
+Natural-language search on `/review` and `/transactions` uses hybrid retrieval:
+
+- fuzzy lexical search via Atlas Search (`$search`)
+- semantic search via Vector Search (`$vectorSearch`)
+- score fusion in backend ranking
+
+Embeddings are generated asynchronously with VoyageAI via MongoDB change streams:
+
+- on new transaction inserts
+- when relevant fields change (e.g., category updates after review)
+
+At startup, the app attempts to create Atlas Search and Vector Search indexes automatically. If your Mongo deployment does not support these commands, it logs a warning and falls back to regex-only search.
 
 ---
 

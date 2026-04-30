@@ -3,4 +3,6 @@
 - [ ] Add support for MCPo server to load tools dynamically
 - [ ] Allow the binding of tools to agents using configuration files
 - [ ] Use mongo db retriever later to [enhance rag](https://www.mongodb.com/docs/atlas/ai-integrations/langgraph/)
+- [ ] Add Telegram `/review_queue` command for top Financial Intelligence review items
+- [ ] Replace the local `src/agent/sdk.py` backend with the real `@cursor/sdk` cloud backend
 - [x] Be able to send images

@@ -1,7 +1,7 @@
 """Pydantic models for the event envelope, aggregate contracts, and task tracking."""
 
 from datetime import UTC, datetime
-from enum import Enum, StrEnum
+from enum import StrEnum
 from typing import Any
 from uuid import uuid4
 
@@ -14,6 +14,63 @@ class TaskStatus(StrEnum):
     DONE = "done"
     FAILED = "failed"
     CANCELLED = "cancelled"
+
+
+class TransactionStatus(StrEnum):
+    PENDING_CLASSIFICATION = "pending_classification"
+    AUTO_CATEGORISED = "auto_categorised"
+    NEEDS_REVIEW = "needs_review"
+    APPROVED = "approved"
+    FRAUD_CONFIRMED = "fraud_confirmed"
+    DISMISSED = "dismissed"
+
+
+class ReviewDecision(StrEnum):
+    APPROVE = "approve"
+    REJECT = "reject"
+    CORRECT = "correct"
+    MARK_FRAUD = "mark_fraud"
+    DISMISS = "dismiss"
+
+
+class Classification(BaseModel):
+    category: str
+    subcategory: str | None = None
+    fraud_score: float = Field(ge=0.0, le=1.0)
+    confidence: float = Field(ge=0.0, le=1.0)
+    rationale: str
+    flags: list[str] = Field(default_factory=list)
+    model: str
+    agent_run_id: str
+    classified_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class HumanReview(BaseModel):
+    decision: ReviewDecision
+    reviewer: str = "demo-user"
+    category: str | None = None
+    notes: str | None = None
+    reviewed_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class Transaction(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid4()), alias="_id")
+    account_id: str
+    customer_id: str
+    posted_at: datetime
+    amount: float
+    currency: str = "GBP"
+    merchant_raw: str
+    description: str | None = None
+    mcc: str | None = None
+    country: str | None = None
+    status: TransactionStatus = TransactionStatus.PENDING_CLASSIFICATION
+    classification: Classification | None = None
+    review: HumanReview | None = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+    model_config = {"populate_by_name": True}
 
 
 class TaskStep(BaseModel):
@@ -42,7 +99,7 @@ class BotTask(BaseModel):
     model_config = {"populate_by_name": True}
 
 
-class JobStatus(str, Enum):
+class JobStatus(StrEnum):
     CLAIMED = "claimed"
     RUNNING = "running"
     DONE = "done"

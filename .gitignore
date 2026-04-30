@@ -26,6 +26,11 @@ env/
 htmlcov/
 .mypy_cache/
 
+# Frontend
+node_modules/
+.next/
+out/
+
 # Logs
 logs/
 *.log

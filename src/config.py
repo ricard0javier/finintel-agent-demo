@@ -33,6 +33,13 @@ MONGO_COLLECTION_IDEMPOTENCY: str = os.getenv("MONGO_COLLECTION_IDEMPOTENCY", "p
 MONGO_COLLECTION_CONV_HISTORY: str = os.getenv(
     "MONGO_COLLECTION_CONV_HISTORY", "conversation_history"
 )
+MONGO_COLLECTION_TRANSACTIONS: str = os.getenv("MONGO_COLLECTION_TRANSACTIONS", "transactions")
+MONGO_COLLECTION_FININT_META: str = os.getenv("MONGO_COLLECTION_FININT_META", "finint_meta")
+MONGO_ATLAS_SEARCH_INDEX: str = os.getenv("MONGO_ATLAS_SEARCH_INDEX", "default")
+MONGO_VECTOR_INDEX_TRANSACTIONS: str = os.getenv(
+    "MONGO_VECTOR_INDEX_TRANSACTIONS", "tx_embedding_idx"
+)
+MONGO_HYBRID_SEARCH_LIMIT: int = int(os.getenv("MONGO_HYBRID_SEARCH_LIMIT", "60"))
 
 # ── LiteLLM ───────────────────────────────────────────────────────────────────
 OPENAI_BASE_URL: str = os.getenv("OPENAI_BASE_URL", "http://localhost:4000/v1")
@@ -46,6 +53,8 @@ MODEL_TEMPERATURE: float = float(os.getenv("MODEL_TEMPERATURE", "0.2"))
 # ── Embeddings / Vector Search ────────────────────────────────────────────────
 EMBEDDING_DIMENSION: int = int(os.getenv("EMBEDDING_DIMENSION", "1536"))
 MEMORY_TOP_K: int = int(os.getenv("MEMORY_TOP_K", "5"))
+VOYAGE_API_KEY: str = os.getenv("VOYAGE_API_KEY", "")
+VOYAGE_EMBED_MODEL: str = os.getenv("VOYAGE_EMBED_MODEL", "voyage-3.5")
 
 # ── Tools ─────────────────────────────────────────────────────────────────────
 TAVILY_API_KEY: str = os.getenv("TAVILY_API_KEY", "")
